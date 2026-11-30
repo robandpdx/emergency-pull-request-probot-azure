@@ -1,13 +1,14 @@
-const { suite } = require("uvu");
-const assert = require("uvu/assert");
+import { suite } from "uvu";
+import * as assert from "uvu/assert";
+import adapter from "@probot/adapter-azure-functions";
 
-const nock = require("nock").default;
+import nock from "nock";
 nock.disableNetConnect();
 
 const {
   Probot,
   ProbotOctokit,
-} = require("@probot/adapter-azure-functions");
+} = adapter;
 
 const payloadPrLabeled = {
   loadName: "payloadPrLabeled",
@@ -304,7 +305,7 @@ const payloadNonMembershipResponse = {
 // `process.env.EMERGENCY_LABEL || 'emergency'` fallback branch is exercised.
 // All tests use the literal 'emergency' value anyway, so behavior is unchanged.
 delete process.env.EMERGENCY_LABEL;
-const app = require("./src/app");
+const { default: app } = await import("./src/app.js");
 
 /** @type {import('probot').Probot */
 let probot;
@@ -1331,9 +1332,7 @@ test("receives issue_comment.created event, does nothing because trigger string 
 // at module top-level by re-requiring app.js with EMERGENCY_LABEL set.
 test("loads app.js with EMERGENCY_LABEL env set", function () {
   process.env.EMERGENCY_LABEL = 'emergency';
-  delete require.cache[require.resolve("./src/app")];
-  require("./src/app");
-  delete require.cache[require.resolve("./src/app")];
+  return import(`./src/app.js?emergencyLabel=${process.env.EMERGENCY_LABEL}`);
 });
 
 function checkIssueRequest(requestBody) {
