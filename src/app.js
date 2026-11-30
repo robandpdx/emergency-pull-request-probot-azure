@@ -1,12 +1,12 @@
 // app.js
-const fs = require('fs');
+import fs from 'node:fs';
 
 const emergencyLabel = process.env.EMERGENCY_LABEL || 'emergency';
 
 /**
  * @param {import('probot').Probot} app
  */
-module.exports = (app) => {
+export default (app) => {
   //context.log("Yay! The app was loaded!");
 
   // Resolve this app's own bot login once per process via GitHub App self-introspection.
@@ -113,7 +113,7 @@ module.exports = (app) => {
           slackMessage = slackMessage.replace('#i',newIssue);
         }
         slackMessage = slackMessage.replace('#l',emergencyLabel);
-        const { WebClient, retryPolicies } = require('@slack/web-api');
+        const { WebClient, retryPolicies } = (await import('@slack/web-api')).default;
         
         // Read a token from the environment variables
         const token = process.env.SLACK_BOT_TOKEN;
@@ -249,7 +249,6 @@ module.exports = (app) => {
         labels: [emergencyLabel]
       }).then(response => {
         context.log(`${emergencyLabel} label applied to PR: ${context.payload.pull_request.html_url}`);
-        newIssue = response.data.html_url;
       }).catch(error => {
         context.log(`Error applying ${emergencyLabel} label: ${error} to PR: ${context.payload.pull_request.html_url}`);
         errorsArray.push(error);
@@ -287,7 +286,6 @@ module.exports = (app) => {
         labels: [emergencyLabel]
       }).then(response => {
         context.log(`${emergencyLabel} label applied to PR: ${context.payload.issue.pull_request.html_url}`);
-        newIssue = response.data.html_url;
       }).catch(error => {
         context.log(`Error applying ${emergencyLabel} label: ${error} to PR: ${context.payload.issue.pull_request.html_url}`);
         errorsArray.push(error);
