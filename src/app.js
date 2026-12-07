@@ -7,7 +7,7 @@ const emergencyLabel = process.env.EMERGENCY_LABEL || 'emergency';
  * @param {import('probot').Probot} app
  */
 export default (app) => {
-  //context.log("Yay! The app was loaded!");
+  //context.log.info("Yay! The app was loaded!");
 
   // Resolve this app's own bot login once per process via GitHub App self-introspection.
   // Used by isAuthorized to allowlist exactly the app's own bot (which legitimately
@@ -19,9 +19,9 @@ export default (app) => {
       const appOctokit = await app.auth();
       const { data } = await appOctokit.rest.apps.getAuthenticated();
       cachedAppBotLogin = `${data.slug}[bot]`;
-      app.log(`Detected app bot login: ${cachedAppBotLogin}`);
+      app.log.info(`Detected app bot login: ${cachedAppBotLogin}`);
     } catch (e) {
-      app.log(`Could not detect app bot login (${e.message}). The self-trigger label flow will be blocked by AUTHORIZED_TEAM.`);
+      app.log.info(`Could not detect app bot login (${e.message}). The self-trigger label flow will be blocked by AUTHORIZED_TEAM.`);
     }
     return cachedAppBotLogin;
   }
@@ -32,14 +32,14 @@ export default (app) => {
         && context.payload.pull_request.merged == false  
         && authorized) {
       // emergency label exists and pull request is not merged, so do stuff...
-      context.log(`${emergencyLabel} label detected`);
+      context.log.info(`${emergencyLabel} label detected`);
 
       let errorsArray = [];
       let newIssue
 
       // Approve PR, if configured to do so
       if (process.env.APPROVE_PR == 'true') {
-        context.log(`Adding review to PR`);
+        context.log.info(`Adding review to PR`);
         await context.octokit.rest.pulls.createReview({
           owner: context.payload.repository.owner.login,
           repo: context.payload.repository.name,
@@ -47,16 +47,16 @@ export default (app) => {
           body: "Approved by emergency PR bot",
           event: "APPROVE"
         }).then(response => {
-          context.log(`Review added`);
+          context.log.info(`Review added`);
         }).catch(error => {
-          context.log(`Error adding review: ${error}`);
+          context.log.info(`Error adding review: ${error}`);
           errorsArray.push(error);
         });
       }
 
       // Create issue, if configured to do so
       if (process.env.CREATE_ISSUE == 'true') {
-        context.log(`Creating issue`);
+        context.log.info(`Creating issue`);
         let assignees = {};
         if (typeof process.env.ISSUE_ASSIGNEES !== 'undefined' && process.env.ISSUE_ASSIGNEES != "") {
           let assigneesArray = process.env.ISSUE_ASSIGNEES.split(",");
@@ -72,10 +72,10 @@ export default (app) => {
           labels: [emergencyLabel],
           ...assignees
         }).then(response => {
-          context.log(`Issue created`)
+          context.log.info(`Issue created`)
           newIssue = response.data.html_url;
         }).catch(error => {
-          context.log(`Error creating issue: ${error}`)
+          context.log.info(`Error creating issue: ${error}`)
           newIssue = 'Failed to create issue';
           errorsArray.push(error);
         });
@@ -83,7 +83,7 @@ export default (app) => {
 
       // Merge PR, if configured to do so
       if (process.env.MERGE_PR == 'true') {
-        context.log(`Merging PR`);
+        context.log.info(`Merging PR`);
         let mergeMethod;
         if (context.payload.pull_request.base.repo.allow_merge_commit == true) {
           mergeMethod = 'merge';
@@ -98,9 +98,9 @@ export default (app) => {
           pull_number: context.payload.pull_request.number,
           merge_method: mergeMethod
         }).then(response => {
-          context.log(`PR merged`);
+          context.log.info(`PR merged`);
         }).catch(error => {
-          context.log(`Error merging PR: ${error}`);
+          context.log.info(`Error merging PR: ${error}`);
           errorsArray.push(error);
         });
       }
@@ -113,7 +113,7 @@ export default (app) => {
           slackMessage = slackMessage.replace('#i',newIssue);
         }
         slackMessage = slackMessage.replace('#l',emergencyLabel);
-        const { WebClient, retryPolicies } = (await import('@slack/web-api')).default;
+        const { WebClient, retryPolicies } = await import('@slack/web-api');
         
         // Read a token from the environment variables
         const token = process.env.SLACK_BOT_TOKEN;
@@ -132,21 +132,21 @@ export default (app) => {
         });
 
         // Send message
-        context.log("Sending slack message");
+        context.log.info("Sending slack message");
         await web.chat.postMessage({
           text: slackMessage,
           channel: process.env.SLACK_CHANNEL_ID
         }).then(response => {
-          context.log(`Slack notification sent`);
+          context.log.info(`Slack notification sent`);
         }).catch(error => {
-          context.log(`Error sending slack notification: ${error}`);
+          context.log.info(`Error sending slack notification: ${error}`);
           errorsArray.push(error);
         });
       }
 
       // Return errors, or true if no errors
       if (errorsArray.length > 0) {
-        context.log(`Errors: ${errorsArray}`);
+        context.log.info(`Errors: ${errorsArray}`);
         throw errorsArray;
       } else {
         return true;
@@ -171,7 +171,7 @@ export default (app) => {
         && ! context.payload.sender.login.endsWith("[bot]")) {
 
       // emergencyLabel was removed and it should be permanent, so do stuff...
-      context.log(`Reaplying ${emergencyLabel} label to PR: ${context.payload.pull_request.html_url}`);
+      context.log.info(`Reaplying ${emergencyLabel} label to PR: ${context.payload.pull_request.html_url}`);
 
       let errorsArray = [];
 
@@ -182,15 +182,15 @@ export default (app) => {
         issue_number: context.payload.pull_request.number,
         labels: [emergencyLabel]
       }).then(response => {
-        context.log(`${emergencyLabel} label reapplied to PR: ${context.payload.pull_request.html_url}`);
+        context.log.info(`${emergencyLabel} label reapplied to PR: ${context.payload.pull_request.html_url}`);
       }).catch(error => {
-        context.log(`Error reapplying ${emergencyLabel} label: ${error} to PR: ${context.payload.pull_request.html_url}`);
+        context.log.info(`Error reapplying ${emergencyLabel} label: ${error} to PR: ${context.payload.pull_request.html_url}`);
         errorsArray.push(error);
       });
 
       // Return errors, or true if no errors
       if (errorsArray.length > 0) {
-        context.log(`Errors: ${errorsArray}`);
+        context.log.info(`Errors: ${errorsArray}`);
         throw errorsArray;
       } else {
         return true;
@@ -204,7 +204,7 @@ export default (app) => {
         && ! context.payload.sender.login.endsWith("[bot]")) {
 
       // emergencyLabel was removed and it should be permanent, so do stuff...
-      context.log(`Reaplying ${emergencyLabel} label to PR: ${context.payload.issue.html_url}`);
+      context.log.info(`Reaplying ${emergencyLabel} label to PR: ${context.payload.issue.html_url}`);
 
       let errorsArray = [];
 
@@ -215,15 +215,15 @@ export default (app) => {
         issue_number: context.payload.issue.number,
         labels: [emergencyLabel]
       }).then(response => {
-        context.log(`${emergencyLabel} label reapplied to PR: ${context.payload.issue.html_url}`);
+        context.log.info(`${emergencyLabel} label reapplied to PR: ${context.payload.issue.html_url}`);
       }).catch(error => {
-        context.log(`Error reapplying ${emergencyLabel} label: ${error} to PR: ${context.payload.issue.html_url}`);
+        context.log.info(`Error reapplying ${emergencyLabel} label: ${error} to PR: ${context.payload.issue.html_url}`);
         errorsArray.push(error);
       });
 
       // Return errors, or true if no errors
       if (errorsArray.length > 0) {
-        context.log(`Errors: ${errorsArray}`);
+        context.log.info(`Errors: ${errorsArray}`);
         throw errorsArray;
       } else {
         return true;
@@ -233,7 +233,7 @@ export default (app) => {
 
   app.on("pull_request.opened", async (context) => {
     if (process.env.TRIGGER_STRING == undefined || process.env.TRIGGER_STRING == "") {
-      context.log("No trigger string specified. Skipping auto-label check.");
+      context.log.info("No trigger string specified. Skipping auto-label check.");
       return;
     }
     let authorized = await isAuthorized(context, getAppBotLogin)
@@ -248,15 +248,15 @@ export default (app) => {
         issue_number: context.payload.pull_request.number,
         labels: [emergencyLabel]
       }).then(response => {
-        context.log(`${emergencyLabel} label applied to PR: ${context.payload.pull_request.html_url}`);
+        context.log.info(`${emergencyLabel} label applied to PR: ${context.payload.pull_request.html_url}`);
       }).catch(error => {
-        context.log(`Error applying ${emergencyLabel} label: ${error} to PR: ${context.payload.pull_request.html_url}`);
+        context.log.info(`Error applying ${emergencyLabel} label: ${error} to PR: ${context.payload.pull_request.html_url}`);
         errorsArray.push(error);
       });
 
       // Return errors, or true if no errors
       if (errorsArray.length > 0) {
-        context.log(`Errors: ${errorsArray}`);
+        context.log.info(`Errors: ${errorsArray}`);
         throw errorsArray;
       } else {
         return true;
@@ -269,7 +269,7 @@ export default (app) => {
 
   app.on("issue_comment.created", async (context) => {
     if (process.env.TRIGGER_STRING == undefined || process.env.TRIGGER_STRING == "") {
-      context.log("No trigger string specified. Skipping auto-label check.");
+      context.log.info("No trigger string specified. Skipping auto-label check.");
       return;
     }
     let authorized = await isAuthorized(context, getAppBotLogin)
@@ -285,15 +285,15 @@ export default (app) => {
         issue_number: context.payload.issue.number,
         labels: [emergencyLabel]
       }).then(response => {
-        context.log(`${emergencyLabel} label applied to PR: ${context.payload.issue.pull_request.html_url}`);
+        context.log.info(`${emergencyLabel} label applied to PR: ${context.payload.issue.pull_request.html_url}`);
       }).catch(error => {
-        context.log(`Error applying ${emergencyLabel} label: ${error} to PR: ${context.payload.issue.pull_request.html_url}`);
+        context.log.info(`Error applying ${emergencyLabel} label: ${error} to PR: ${context.payload.issue.pull_request.html_url}`);
         errorsArray.push(error);
       });
 
       // Return errors, or true if no errors
       if (errorsArray.length > 0) {
-        context.log(`Errors: ${errorsArray}`);
+        context.log.info(`Errors: ${errorsArray}`);
         throw errorsArray;
       } else {
         return true;
@@ -313,7 +313,7 @@ async function isAuthorized(context, getAppBotLogin) {
 
   // check if process.env.AUTHORIZED_TEAM  is defined
   if (process.env.AUTHORIZED_TEAM == undefined || process.env.AUTHORIZED_TEAM == "") {
-      context.log("No authorized team specified. Skipping authorization check.")
+      context.log.info("No authorized team specified. Skipping authorization check.")
       return true;
   }
   // Only this app's own bot (which re-enters its own labeled event after applying
@@ -321,11 +321,11 @@ async function isAuthorized(context, getAppBotLogin) {
   if (login.endsWith("[bot]")) {
       const appBotLogin = await getAppBotLogin();
       if (appBotLogin && login === appBotLogin) {
-          context.log(`App bot ${login} detected. Skipping authorization check.`)
+          context.log.info(`App bot ${login} detected. Skipping authorization check.`)
           return true;
       }
   }
-  context.log(`Checking if ${login} is a member of ${org}/${process.env.AUTHORIZED_TEAM} team`)
+  context.log.info(`Checking if ${login} is a member of ${org}/${process.env.AUTHORIZED_TEAM} team`)
   try {
       let membership = await octokit.request(`GET /orgs/${org}/teams/${process.env.AUTHORIZED_TEAM}/memberships/${login}`, {
           org: org,
@@ -334,20 +334,20 @@ async function isAuthorized(context, getAppBotLogin) {
       })
 
       if (membership.data.state == 'active') {
-          context.log( "Membership active")
+          context.log.info( "Membership active")
           return true;
       } else {
-          context.log( "Membership not active")
+          context.log.info( "Membership not active")
           return false;
 
       }
   } catch (error) {
       if (error.status == 404) {
-        context.log("Membership not found")
+        context.log.info("Membership not found")
         return false;
       } else {
-        context.log(`error: ${error}`);
-        context.log("Error checking membership. Check the ADMIN_OPS_ORG and ACTIONS_APPROVER_TEAM variables.")
+        context.log.info(`error: ${error}`);
+        context.log.info("Error checking membership. Check the ADMIN_OPS_ORG and ACTIONS_APPROVER_TEAM variables.")
         throw new Error("Error checking membership");
       }
   }
@@ -364,14 +364,14 @@ async function postUnauthorizedIssueComment(context) {
     issue_number: number,
     body: `@${context.payload.sender.login} is not authorized to apply the emergency label.`
   }).then(response => {
-    context.log(`Commented on issue: ${url}`);
+    context.log.info(`Commented on issue: ${url}`);
   }).catch(error => {
-    context.log(`Error commenting on issue: ${error} to PR: ${url}`);
+    context.log.info(`Error commenting on issue: ${error} to PR: ${url}`);
     errorsArray.push(error);
   });
 
   if (errorsArray.length > 0) {
-    context.log(`Errors: ${errorsArray}`);
+    context.log.info(`Errors: ${errorsArray}`);
     throw errorsArray;
   } else {
     return true;
