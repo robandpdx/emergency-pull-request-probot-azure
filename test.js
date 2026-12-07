@@ -1,14 +1,9 @@
 import { suite } from "uvu";
 import * as assert from "uvu/assert";
-import adapter from "@probot/adapter-azure-functions";
+import { Probot, ProbotOctokit } from "@probot/adapter-azure-functions";
 
 import nock from "nock";
 nock.disableNetConnect();
-
-const {
-  Probot,
-  ProbotOctokit,
-} = adapter;
 
 const payloadPrLabeled = {
   loadName: "payloadPrLabeled",
@@ -326,15 +321,20 @@ test.before.each(() => {
     // disable logs
     logLevel: "warn",
     // disable request throttling and retries
-    Octokit: ProbotOctokit.defaults({
-      throttle: { enabled: false },
+    // Function form runs after Probot's own defaults, which would otherwise
+    // replace `throttle` and re-enable the 1s-per-write throttling.
+    Octokit: ProbotOctokit.defaults((options) => ({
+      ...options,
+      throttle: { ...options.throttle, enabled: false },
       retry: { enabled: false },
       request: {
+        ...options.request,
         headers: {
+          ...options.request?.headers,
           "X-GitHub-Api-Version": "2026-03-10",
         },
       },
-    }),
+    })),
   });
   probot.load(app);
 });
@@ -866,7 +866,7 @@ test("receives pull_request.labeled event, approve (fails), create issue, merge"
     await probot.receive(payloadPrLabeled);
   } catch (err) {
     assert.equal(mock.pendingMocks(), []);
-    assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/pulls/1/reviews failed, reason: something awful happened");
+    assert.equal(err.errors[0][0].message, "something awful happened");
     assert.equal(err.errors[0].length, 1);
     return;
   }
@@ -903,7 +903,7 @@ test("receives pull_request.labeled event, approve, create issue (fails), merge"
     await probot.receive(payloadPrLabeled);
   } catch (err) {
     assert.equal(mock.pendingMocks(), []);
-    assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/issues failed, reason: something awful happened");
+    assert.equal(err.errors[0][0].message, "something awful happened");
     assert.equal(err.errors[0].length, 1);
     return;
   }
@@ -940,7 +940,7 @@ test("receives pull_request.labeled event, approve, create issue, merge (fails)"
     await probot.receive(payloadPrLabeled);
   } catch (err) {
     assert.equal(mock.pendingMocks(), []);
-    assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/pulls/1/merge failed, reason: something awful happened");
+    assert.equal(err.errors[0][0].message, "something awful happened");
     assert.equal(err.errors[0].length, 1);
     return;
   }
@@ -987,7 +987,7 @@ test("receives pull_request.unlabeled event, fail to reapply emergency label", a
     await probot.receive(payloadUnlabeled);
   } catch (err) {
     assert.equal(mock.pendingMocks(), []);
-    assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/issues/1/labels failed, reason: something awful happened");
+    assert.equal(err.errors[0][0].message, "something awful happened");
     assert.equal(err.errors[0].length, 1);
     return;
   }
@@ -1036,13 +1036,13 @@ test("receives issue.unlabeled event, fail to reapply emergency label", async fu
         return true;
       }
     )
-    .replyWithError('something·awful·happened');
+    .replyWithError('something awful happened');
 
   try {
     await probot.receive(payloadIssueUnlabeled);
   } catch (err) {
     assert.equal(mock.pendingMocks(), []);
-    assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/issues/1/labels failed, reason: something·awful·happened");
+    assert.equal(err.errors[0][0].message, "something awful happened");
     assert.equal(err.errors[0].length, 1);
     return;
   }
@@ -1132,7 +1132,7 @@ test("receives pull_request.opened event, fails to apply emergency label", async
       await probot.receive(payloadPrOpened);
     } catch (err) {
       assert.equal(mock.pendingMocks(), []);
-      assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/issues/1/labels failed, reason: something awful happened");
+      assert.equal(err.errors[0][0].message, "something awful happened");
       assert.equal(err.errors[0].length, 1);
       return;
     }
@@ -1261,7 +1261,7 @@ test("receives issue_comment.created event, failes to apply emergency label", as
       await probot.receive(payloadPrComment);
     } catch (err) {
       assert.equal(mock.pendingMocks(), []);
-      assert.equal(err.errors[0][0].message, "request to https://api.github.com/repos/robandpdx/superbigmono/issues/1/labels failed, reason: something awful happened");
+      assert.equal(err.errors[0][0].message, "something awful happened");
       assert.equal(err.errors[0].length, 1);
       return;
     }

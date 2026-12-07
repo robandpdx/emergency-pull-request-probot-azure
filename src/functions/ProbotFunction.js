@@ -1,10 +1,9 @@
 import { app } from '@azure/functions';
-import adapter from "@probot/adapter-azure-functions";
-const {
-  createAzureFunctionV4,
+import {
+  createAzureFunction,
   createProbot,
   ProbotOctokit,
-} = adapter;
+} from "@probot/adapter-azure-functions";
 import probotapp from "../app.js";
 
 // Pin the GitHub REST API version on every request so we don't fall back to
@@ -22,7 +21,7 @@ const PinnedApiVersionOctokit = ProbotOctokit.defaults({
 app.http('ProbotFunction', {
     methods: ['POST'],
     authLevel: 'anonymous',
-    handler: createAzureFunctionV4(probotapp, {
+    handler: createAzureFunction(probotapp, {
       probot: createProbot({
         overrides: {
           Octokit: PinnedApiVersionOctokit,
